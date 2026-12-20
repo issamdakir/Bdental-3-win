@@ -6218,6 +6218,12 @@ class BDENTAL_OT_ModelBase(bpy.types.Operator):
         default=False,
     )
 
+    RefitScan: BoolProperty(
+        name="Refit Scan After Remeshing",
+        description="Experimental: fit solid bases back to the scan if repair requires remeshing",
+        default=False,
+    )
+
     @classmethod
     def poll(cls, context):
         return context.object and context.object.select_get() and context.object.type == "MESH"
@@ -6350,7 +6356,12 @@ class BDENTAL_OT_ModelBase(bpy.types.Operator):
                 remesh.mode = "SHARP"
                 remesh.octree_depth = 8
                 bpy.ops.object.convert(target="MESH")
-                bpy.ops.wm.bdental_voxelremesh(VoxelSize=0.1)
+                voxel_size = 0.1
+                bpy.ops.wm.bdental_voxelremesh(VoxelSize=voxel_size)
+                if self.RefitScan and not self.HollowModel:
+                    from .model_base_refit import try_refit
+                    if not try_refit(TargetMesh, context.object, voxel_size):
+                        self.report({"WARNING"}, "Scan refit skipped; kept remeshed base")
 
             
             if self.HollowModel:
